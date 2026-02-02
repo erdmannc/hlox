@@ -12,6 +12,5 @@ data Config = Config
 -- and that are able to access the language config
 type Parser = ReaderT Config (Parsec Void String)
 
--- instance Default Config where
 defaultConfig :: Config
 defaultConfig = Config {nestedComments = True}
