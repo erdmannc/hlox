@@ -2,10 +2,11 @@ module Main where
 
 import Config (defaultConfig)
 import Control.Monad.Reader (runReaderT)
-import Parser.Lexer (identifier)
+import Parser.Lexer (pSpace)
+import Parser.Expr (pExpr)
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
-import Text.Megaparsec (runParser, errorBundlePretty)
+import Text.Megaparsec (runParser, errorBundlePretty, eof, (<?>))
 
 usage :: IO ()
 usage = putStrLn "usage: hlox <filename>"
@@ -19,9 +20,10 @@ main = do
   content <- readFile fname
   -- TODO: parse from commandline args
   let config = defaultConfig
-  let parser = runReaderT identifier config
-  let res = runParser parser fname content
+  let parser = pSpace *> pExpr <* (eof <?> "EOF")
+  let parserT = runReaderT parser config
+  let res = runParser parserT fname content
   case res of
     Left err -> putStrLn $ errorBundlePretty err
-    Right name -> putStrLn $ "parsed identifier '" ++ name ++ "'"
+    Right name -> putStrLn $ "parsed expression:\n" ++ show name
   putStrLn "done"
