@@ -46,9 +46,7 @@ instance (Eq a) => Eq (Spanned a) where
 
 -- support pretty-printing of spanned AST items whenever the item can be printed
 instance (Show a) => Show (Spanned a) where
-  show (Spanned {val = v, span = s}) = show v ++ " at " ++ pos
-    where
-      pos = show (spanStart s) ++ " -- " ++ show (spanEnd s)
+  showsPrec d = showsPrec d . val
 
 -- parser combinator that parses a spanned version of a parsed item
 withSpan :: Parser a -> Parser (Spanned a)
