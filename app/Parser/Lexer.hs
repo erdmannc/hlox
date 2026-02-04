@@ -1,11 +1,15 @@
 module Parser.Lexer
-  ( pSymbol,
+  ( pSpace,
+    pSymbol,
     pKeyword,
     pStringLiteral,
     pInteger,
     pFloat,
     pIdentifier,
     isIdentChar,
+    parenthesized,
+    braced,
+    bracketed,
   )
 where
 
@@ -22,6 +26,7 @@ import Data.Char (isAlphaNum)
 import Data.Scientific (toRealFloat)
 import Text.Megaparsec
   ( MonadParsec (notFollowedBy),
+    between,
     manyTill,
     satisfy,
     takeWhileP,
@@ -62,7 +67,7 @@ pKeyword kw = pSymbol kw <* notFollowedBy (satisfy isIdentChar)
 
 -- parser for a string literal, returning the literal without enclosing quotes
 pStringLiteral :: Parser String
-pStringLiteral = quote *> manyTill L.charLiteral quote <?> "string literal"
+pStringLiteral = lexeme (quote *> manyTill L.charLiteral quote) <?> "string literal"
   where
     quote = char '"'
 
@@ -83,12 +88,18 @@ isIdentChar c = isAlphaNum c || c == '_'
 -- parser for a (non-reserved) identifier
 pIdentifier :: Parser String
 pIdentifier = do
-  ident <- (:) <$> firstLetter <*> letters <?> "identifier"
+  ident <- lexeme ((:) <$> firstLetter <*> letters) <?> "identifier"
   guard (ident `notElem` reservedKeywords)
   return ident
   where
     firstLetter = letterChar <|> char '_'
     letters = takeWhileP Nothing isIdentChar
+
+-- parser combinators for parenthesized items
+parenthesized, braced, bracketed :: Parser a -> Parser a
+parenthesized = lexeme . between (char '(') (char ')')
+braced = lexeme . between (char '{') (char '}')
+bracketed = lexeme . between (char '[') (char ']')
 
 -- the list of reserved keywords that must not be parsed as an identifier
 reservedKeywords :: [String]
