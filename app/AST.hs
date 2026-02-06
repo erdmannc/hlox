@@ -1,6 +1,5 @@
 module AST
-  (
-    UnOpKind (..),
+  ( UnOpKind (..),
     UnOp,
     BinOpKind (..),
     BinOp,
@@ -20,12 +19,15 @@ import Config (Parser)
 import Parser.Pos (Spanned)
 import Prelude hiding (span)
 
-
 -- Unary Operators
 data UnOpKind = Not | Neg
-  deriving (Eq, Show)
+  deriving (Eq)
 
 type UnOp = Spanned UnOpKind
+
+instance Show UnOpKind where
+  show Not = "!"
+  show Neg = "-"
 
 -- Binary Operators
 data BinOpKind
@@ -43,9 +45,26 @@ data BinOpKind
   | Gequal
   | Land
   | Lor
-  deriving (Eq, Show)
+  deriving (Eq)
 
 type BinOp = Spanned BinOpKind
+
+instance Show BinOpKind where
+  show op = case op of
+    Add -> "+"
+    Sub -> "-"
+    Mul -> "*"
+    Div -> "/"
+    Mod -> "%"
+    Pow -> "^"
+    Equal -> "=="
+    Nequal -> "!="
+    Less -> "<"
+    Lequal -> "<="
+    Greater -> ">"
+    Gequal -> ">="
+    Land -> "&&"
+    Lor -> "||"
 
 -- Literal Values
 data Literal = LFloat Float | LInt Int | LStr String | LTrue | LFalse | LNil
