@@ -1,7 +1,7 @@
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE TypeOperators #-}
 
-module Interpreter.Eval (eval) where
+module Interpreter.Expr (eval) where
 
 -- This module contains the part of the interpreter responsible for evaluating expressions
 -- to values.

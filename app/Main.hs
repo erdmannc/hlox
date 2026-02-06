@@ -3,7 +3,7 @@ module Main where
 import Config (defaultConfig)
 import Control.Monad.State (runStateT)
 import Error (ppError)
-import Interpreter.Eval (eval)
+import Interpreter.Expr (eval)
 import Interpreter.Value (Env, empty)
 import Parser.Expr (pExpr)
 import Parser.Lexer (pSpace)
