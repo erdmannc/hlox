@@ -62,7 +62,9 @@ executable hlox
     other-modules:
         Config,
         AST,
+        Parser.Pos,
         Parser.Lexer,
+        Parser.Expr,
 
     -- LANGUAGE extensions used by modules in this package.
     -- other-extensions:

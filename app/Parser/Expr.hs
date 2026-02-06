@@ -37,12 +37,7 @@ import AST
     Expr,
     ExprKind (..),
     Literal (..),
-    Span (..),
-    Spanned (..),
     UnOpKind (..),
-    end,
-    start,
-    withSpan,
   )
 import Config (Parser)
 import Parser.Lexer
@@ -53,6 +48,7 @@ import Parser.Lexer
     pSymbol,
     parenthesized,
   )
+import Parser.Pos (Span (..), Spanned (..), spanEnd, spanStart, withSpan, WithSpan (..))
 import Text.Megaparsec (choice, notFollowedBy, (<?>), (<|>))
 import Text.Megaparsec.Char (char)
 import Prelude hiding (span)

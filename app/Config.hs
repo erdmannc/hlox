@@ -1,16 +1,18 @@
 module Config (Parser, Config (..), defaultConfig) where
 
-import Control.Monad.Reader (ReaderT)
+import Control.Monad.State (StateT)
 import Data.Void (Void)
-import Text.Megaparsec (Parsec)
-
+import Text.Megaparsec (Parsec, SourcePos)
 
 data Config = Config
-  {nestedComments :: Bool}
+  {nestedComments :: Bool, allowRedeclaration :: Bool}
 
--- we use parsers consuming strings, without a custom error component,
--- and that are able to access the language config
-type Parser = ReaderT Config (Parsec Void String)
+-- We use parsers consuming strings, without a custom error component,
+-- that keep both the language configuration as well as the last source position
+-- before whitespace as custom state.
+-- The last source position before whitespace is used to construct AST items' spans
+-- that don't include whitespace following the token.
+type Parser = StateT (Config, SourcePos) (Parsec Void String)
 
 defaultConfig :: Config
-defaultConfig = Config {nestedComments = True}
+defaultConfig = Config {nestedComments = True, allowRedeclaration = False}

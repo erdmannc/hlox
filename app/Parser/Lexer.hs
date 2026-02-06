@@ -21,9 +21,10 @@ where
 
 import Config (Parser, nestedComments)
 import Control.Monad (guard)
-import Control.Monad.Reader (ask)
+import Control.Monad.State (get, put)
 import Data.Char (isAlphaNum)
 import Data.Scientific (toRealFloat)
+import Parser.Pos (getSourcePos, mkPos, sourceColumn, unPos)
 import Text.Megaparsec
   ( MonadParsec (notFollowedBy),
     between,
@@ -39,7 +40,10 @@ import qualified Text.Megaparsec.Char.Lexer as L
 -- lexer that consumes space, i.e. whitespace or comments
 pSpace :: Parser ()
 pSpace = do
-  config <- ask
+  (config, _) <- get
+  pos <- getSourcePos
+  let pos' = pos {sourceColumn = mkPos $ unPos (sourceColumn pos) - 1}
+  put (config, pos')
   L.space
     space1
     (L.skipLineComment "//")
