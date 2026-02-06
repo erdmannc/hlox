@@ -1,5 +1,5 @@
 module Parser.Pos
-  ( SourcePos,
+  ( SourcePos (..),
     Spanned (..),
     Span (..),
     WithSpan (..),
@@ -7,8 +7,6 @@ module Parser.Pos
     mkPos,
     unPos,
     withSpan,
-    sourceColumn,
-    sourceLine,
   )
 where
 
@@ -17,8 +15,8 @@ where
 
 import Config (Parser)
 import Control.Monad.State (get)
-import Text.Megaparsec (getSourcePos, sourceColumn, sourceLine)
-import Text.Megaparsec.Pos (SourcePos, mkPos, unPos)
+import Text.Megaparsec (getSourcePos)
+import Text.Megaparsec.Pos (SourcePos (..), mkPos, sourceColumn, sourceLine, sourceName, unPos)
 import Prelude hiding (span)
 
 -- Helper datatypes and accessor functions for AST items' positional information.
