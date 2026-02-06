@@ -1,12 +1,17 @@
 module Main where
 
 import Config (defaultConfig)
-import Control.Monad.Reader (runReaderT)
-import Parser.Lexer (pSpace)
+import Control.Monad.State (runStateT)
+import Error (ppError)
+import Interpreter.Eval (eval)
+import Interpreter.Value (Env, empty)
 import Parser.Expr (pExpr)
+import Parser.Lexer (pSpace)
+import Parser.Pos (SourcePos (..), sourceColumn, sourceLine, sourceName)
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
-import Text.Megaparsec (runParser, errorBundlePretty, eof, (<?>))
+import Text.Megaparsec (eof, errorBundlePretty, pos1, runParser, (<?>))
+import Prelude hiding (span)
 
 usage :: IO ()
 usage = putStrLn "usage: hlox <filename>"
@@ -21,9 +26,13 @@ main = do
   -- TODO: parse from commandline args
   let config = defaultConfig
   let parser = pSpace *> pExpr <* (eof <?> "EOF")
-  let parserT = runReaderT parser config
-  let res = runParser parserT fname content
+  let dummyPos = SourcePos {sourceName = fname, sourceLine = pos1, sourceColumn = pos1}
+  let parserT = runStateT parser (config, dummyPos)
+  let ast = runParser parserT fname content
+  expr <- case ast of
+    Left err -> putStrLn (errorBundlePretty err) >> exitFailure
+    Right (e, _) -> return e
+  let res = eval (empty :: Env) expr
   case res of
-    Left err -> putStrLn $ errorBundlePretty err
-    Right name -> putStrLn $ "parsed expression:\n" ++ show name
-  putStrLn "done"
+    Left err -> putStrLn $ ppError err content
+    Right v -> putStrLn $ "=> " ++ show v

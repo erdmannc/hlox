@@ -66,6 +66,8 @@ executable hlox
         Parser.Pos,
         Parser.Lexer,
         Parser.Expr,
+        Interpreter.Value,
+        Interpreter.Expr,
 
     -- LANGUAGE extensions used by modules in this package.
     -- other-extensions:
@@ -73,9 +75,9 @@ executable hlox
     -- Other library packages from which modules are imported.
     build-depends:
         base ^>=4.18.2.1,
+        containers ^>= 0.6.7,
         mtl ^>= 2.3.1,
         megaparsec ^>= 9.7.0,
-        -- parsec ^>=3.1.16.1
         scientific ^>= 0.3.8.0,
 
     -- Directories containing source files.
