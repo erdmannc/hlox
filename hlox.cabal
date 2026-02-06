@@ -62,6 +62,7 @@ executable hlox
     other-modules:
         Config,
         AST,
+        Error,
         Parser.Pos,
         Parser.Lexer,
         Parser.Expr,
