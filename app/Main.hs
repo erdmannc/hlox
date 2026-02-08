@@ -38,13 +38,13 @@ evalExpr config fname code = do
   let dummyPos = SourcePos {sourceName = fname, sourceLine = pos1, sourceColumn = pos1}
   let parserT = runStateT parser (config, dummyPos)
   let ast = runParser parserT fname code
-  expr <- case ast of
-    Left err -> putStrLn (errorBundlePretty err) >> exitFailure
-    Right (e, _) -> return e
-  let res = eval (empty @Env) expr
-  case res of
-    Left err -> putStrLn $ ppError err code
-    Right v -> print v
+  case ast of
+    Left err -> putStrLn (errorBundlePretty err)
+    Right (expr, _) -> do
+      let res = eval (empty @Env) expr
+      case res of
+        Left err -> putStrLn $ ppError err code
+        Right v -> print v
 
 -- Starts a REPL, i.e. interactive evaluation loop
 repl :: Config -> IO ()
