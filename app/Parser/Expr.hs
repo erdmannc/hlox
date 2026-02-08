@@ -45,7 +45,7 @@ import Parser.Lexer
     pInteger,
     pKeyword,
     pStringLiteral,
-    pSymbol,
+    pOperator,
     parenthesized,
   )
 import Parser.Pos (Span (..), Spanned (..), spanEnd, spanStart, withSpan, WithSpan (..))
@@ -84,7 +84,7 @@ pTernary = do
   d <- pDisjunction
   joinSpan d (pRest d) <|> return d
   where
-    pRest cond = Ternary cond <$> (pSymbol "?" *> pComparison) <*> (pSymbol ":" *> pTernary)
+    pRest cond = Ternary cond <$> (pOperator "?" *> pComparison) <*> (pOperator ":" *> pTernary)
 
 -- disjunction =>  conjunction ( "||" conjunction )* ;
 pDisjunction :: Parser Expr
@@ -92,7 +92,7 @@ pDisjunction = do
   c <- pConjunction
   pExtend pSingle c
   where
-    pOr = withSpan $ Lor <$ pSymbol "||" <* notFollowedBy (char '=')
+    pOr = withSpan $ Lor <$ pOperator "||" <* notFollowedBy (char '=')
     pSingle left = joinSpan left $ flip Binary left <$> pOr <*> pConjunction
 
 -- conjunction =>  equality ( "&&" equality )* ;
@@ -101,7 +101,7 @@ pConjunction = do
   e <- pEquality
   pExtend pSingle e
   where
-    pAnd = withSpan $ Land <$ pSymbol "&&" <* notFollowedBy (char '=')
+    pAnd = withSpan $ Land <$ pOperator "&&" <* notFollowedBy (char '=')
     pSingle left = joinSpan left $ flip Binary left <$> pAnd <*> pEquality
 
 -- equality    =>  comparison ( ( "!=" | "==" ) comparison )* ;
@@ -110,7 +110,7 @@ pEquality = do
   c <- pComparison
   pExtend pSingle c
   where
-    pOp = withSpan $ (Equal <$ pSymbol "==") <|> (Nequal <$ pSymbol "!=")
+    pOp = withSpan $ (Equal <$ pOperator "==") <|> (Nequal <$ pOperator "!=")
     pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pEquality
 
 -- comparison  =>  term ( ( ">" | ">=" | "<" | "<=" ) term )* ;
@@ -122,10 +122,10 @@ pComparison = do
     pOp =
       withSpan $
         choice
-          [ Gequal <$ pSymbol ">=",
-            Greater <$ pSymbol ">",
-            Lequal <$ pSymbol "<=",
-            Less <$ pSymbol "<"
+          [ Gequal <$ pOperator ">=",
+            Greater <$ pOperator ">",
+            Lequal <$ pOperator "<=",
+            Less <$ pOperator "<"
           ]
     pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pTerm
 
@@ -135,7 +135,7 @@ pTerm = do
   f <- pFactor
   pExtend pSingle f
   where
-    ops = [Add <$ pSymbol "+", Sub <$ pSymbol "-"]
+    ops = [Add <$ pOperator "+", Sub <$ pOperator "-"]
     pOp = withSpan $ choice $ map (<* notFollowedBy (char '=')) ops
     pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pFactor
 
@@ -145,7 +145,7 @@ pFactor = do
   p <- pPower
   pExtend pSingle p
   where
-    ops = [Mul <$ pSymbol "*", Div <$ pSymbol "/", Mod <$ pSymbol "%"]
+    ops = [Mul <$ pOperator "*", Div <$ pOperator "/", Mod <$ pOperator "%"]
     pOp = withSpan $ choice $ map (<* notFollowedBy (char '=')) ops
     pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pPower
 
@@ -155,7 +155,7 @@ pPower = do
   u <- pUnary
   pExtend pSingle u
   where
-    pPow = withSpan $ Pow <$ pSymbol "^" <* notFollowedBy (char '=')
+    pPow = withSpan $ Pow <$ pOperator "^" <* notFollowedBy (char '=')
     pSingle left = joinSpan left $ flip Binary left <$> pPow <*> pUnary
 
 -- unary       =>  ( "!" | "-" ) unary
@@ -163,7 +163,7 @@ pPower = do
 pUnary :: Parser Expr
 pUnary = withSpan (Unary <$> pOp <*> pPrimary) <|> pPrimary
   where
-    ops = [Not <$ pSymbol "!", Neg <$ pSymbol "-"]
+    ops = [Not <$ pOperator "!", Neg <$ pOperator "-"]
     pOp = withSpan $ choice $ map (<* notFollowedBy (char '=')) ops
 
 -- primary     =>  NUMBER

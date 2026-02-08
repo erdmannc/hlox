@@ -1,6 +1,7 @@
 module Parser.Lexer
   ( pSpace,
     pSymbol,
+    pOperator,
     pKeyword,
     pStringLiteral,
     pInteger,
@@ -63,11 +64,13 @@ pSymbol :: String -> Parser String
 pSymbol s = L.symbol pSpace s <?> "'" ++ s ++ "'"
 
 -- parser for a fixed given keyword
--- TODO: introduce a similar version for operators
---       making sure that >= does not consume invalid operators like >=+
---       but 1+-2 succeeds (do we want this to succeed?)
+-- TODO: for now, this does not allow parsing this like 1 + -2, which it probably should ...
 pKeyword :: String -> Parser String
 pKeyword kw = pSymbol kw <* notFollowedBy (satisfy isIdentChar)
+
+-- parser for a fixed given operator
+pOperator :: String -> Parser String
+pOperator op = pSymbol op <* notFollowedBy (satisfy (`elem` "+-*/^%=!&|<>?:"))
 
 -- parser for a string literal, returning the literal without enclosing quotes
 pStringLiteral :: Parser String
