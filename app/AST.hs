@@ -7,6 +7,10 @@ module AST
     ExprKind (..),
     Expr,
     Parser,
+    StmtKind(..),
+    Stmt,
+    Method,
+    Argument,
   )
 where
 
@@ -86,3 +90,24 @@ data ExprKind
 -- \| Lambda [Argument] Stmt
 
 type Expr = Spanned ExprKind
+
+-- Statements
+data StmtKind
+  = ExprStmt Expr
+  | VarDecl String (Maybe Expr)
+  | Assign String Expr
+  | Block [Stmt]
+  | If Expr Stmt (Maybe Stmt)
+  | While Expr Stmt Bool
+  | Break
+  | Continue
+  | Return Expr
+  | Function String [Argument] Stmt
+  | Class String [Method]
+  deriving (Show)
+
+type Stmt = Spanned StmtKind
+
+type Method = ()
+
+type Argument = ()

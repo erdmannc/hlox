@@ -66,6 +66,7 @@ executable hlox
         Parser.Pos,
         Parser.Lexer,
         Parser.Expr,
+        Parser.Stmt,
         Interpreter.Value,
         Interpreter.Expr,
 
