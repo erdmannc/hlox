@@ -6,7 +6,7 @@ import Config (Config, defaultConfig)
 import Control.Monad.State (runStateT)
 import Error (ppError)
 import Interpreter.Expr (eval)
-import Interpreter.Value (Env, VarState (..), empty)
+import Interpreter.Value (Env, empty)
 import Parser.Expr (pExpr)
 import Parser.Lexer (pSpace)
 import Parser.Pos (SourcePos (..), sourceColumn, sourceLine, sourceName)
@@ -41,10 +41,10 @@ evalExpr config fname code = do
   case ast of
     Left err -> putStrLn (errorBundlePretty err)
     Right (expr, _) -> do
-      let res = eval (empty @Env) expr
+      let res = runStateT (eval expr) (empty @Env)
       case res of
         Left err -> putStrLn $ ppError err code
-        Right v -> print v
+        Right (v, _) -> print v
 
 -- Starts a REPL, i.e. interactive evaluation loop
 repl :: Config -> IO ()

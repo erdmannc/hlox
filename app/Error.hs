@@ -26,11 +26,12 @@ instance WithSpan Error where
   end (Error span _) = spanEnd span
 
 -- Helper that produces a function for generating errors of a certain type
-errType :: String -> Span -> String -> Either Error a
-errType t span msg = Left $ Error span (t ++ ": " ++ msg)
+errType :: String -> Span -> String -> Error
+errType t span msg = Error span (t ++ ": " ++ msg)
+
 
 -- Wrappers that quickly produce an error of a certain type
-typeError, nameError :: Span -> String -> Either Error a
+typeError, nameError :: Span -> String -> Error
 typeError = errType "TypeError"
 nameError = errType "NameError"
 
