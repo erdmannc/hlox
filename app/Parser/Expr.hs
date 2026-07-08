@@ -43,6 +43,7 @@ import Config (Parser)
 import Parser.Lexer
   ( pIdentifier,
     pInteger,
+    pFloat,
     pKeyword,
     pStringLiteral,
     pOperator,
@@ -75,14 +76,14 @@ joinSpan x = joinSpan' x . withSpan
 -- if this succeeds, the chain is extended by recursively continuing this process.
 -- otherwise, the expression is returned as is, as the chain cannot be extended.
 pExtend :: (Expr -> Parser Expr) -> Expr -> Parser Expr
-pExtend pSingle lhs = (pSingle lhs >>= pExtend pSingle) <|> return lhs
+pExtend pSingle lhs = (pSingle lhs >>= pExtend pSingle) <|> return lhs <?> "binary operator"
 
 -- ternary     =>  disjunction "?" comparison ":" ternary
 --               | disjunction
 pTernary :: Parser Expr
 pTernary = do
   d <- pDisjunction
-  joinSpan d (pRest d) <|> return d
+  joinSpan d (pRest d <?> "?") <|> return d
   where
     pRest cond = Ternary cond <$> (pOperator "?" *> pComparison) <*> (pOperator ":" *> pTernary)
 
@@ -187,6 +188,7 @@ pLiteral :: Parser Literal
 pLiteral =
   choice
     [ LInt <$> pInteger,
+      LFloat <$> pFloat,
       LStr <$> pStringLiteral,
       LTrue <$ pKeyword "true",
       LFalse <$ pKeyword "true",
