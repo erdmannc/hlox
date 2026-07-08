@@ -13,34 +13,47 @@ import AST
     Literal (..),
     UnOpKind (..),
   )
+import Control.Monad.State (StateT, get)
+import Control.Monad.Trans (lift)
 import Error (Error, nameError, typeError)
-import Interpreter.Value (Lookup (..), Value (..), VarState (..), typ)
+import Interpreter.Value (Frame (..), Lookup (..), Value (..), typ)
 import Parser.Pos (Span, Spanned (..))
-import Prelude hiding (span)
+import Prelude hiding (lookup, span)
 
-eval :: (VarState s, Variable s ~ String) => s -> Expr -> Either Error Value
-eval state expr = eval' state (span expr) (val expr)
+-- An evaluation, givne a frame, is a stateful computation of either an error or a value.
+-- Note that evluating expressions is stateful due to functions with side-effects.
+type Eval f = StateT f (Either Error) Value
 
-eval' :: (VarState s, Variable s ~ String) => s -> Span -> ExprKind -> Either Error Value
-eval' _ _ (Literal l) = evalLit l
-eval' state spn (Var v) = case get state v of
-  Defined x -> Right x
-  Declared ->
-    nameError spn $
-      "attempting to use declared, but uninitialized variable '" ++ v ++ "'"
-  Missing -> nameError spn $ "attempting to use undeclared variable '" ++ v ++ "'"
-eval' state _ (Grouping e) = eval state e
-eval' state spn (Unary op e) = eval state e >>= evalUn spn (val op)
-eval' state spn (Binary op l r) = do
-  lv <- eval state l
-  rv <- eval state r
-  evalBin spn (val op) lv rv
-eval' state _ (Ternary cond l r) = do
-  cv <- eval state cond
+-- Helper that wraps an error into an Eval
+err :: Error -> Eval f
+err = lift . Left
+
+eval :: (Frame f, Variable f ~ String) => Expr -> Eval f
+eval expr = eval' (span expr) (val expr)
+
+eval' :: (Frame f, Variable f ~ String) => Span -> ExprKind -> Eval f
+eval' _ (Literal l) = lift $ evalLit l
+eval' spn (Var v) = do
+  state <- get
+  case lookup state v of
+    Defined x -> lift $ Right x
+    Declared ->
+      err $
+        nameError spn $
+          "attempting to use declared, but uninitialized variable '" ++ v ++ "'"
+    Missing -> err $ nameError spn $ "attempting to use undeclared variable '" ++ v ++ "'"
+eval' _ (Grouping e) = eval e
+eval' spn (Unary op e) = eval e >>= lift . evalUn spn (val op)
+eval' spn (Binary op l r) = do
+  lv <- eval l
+  rv <- eval r
+  lift $ evalBin spn (val op) lv rv
+eval' _ (Ternary cond l r) = do
+  cv <- eval cond
   case cv of
-    Bool True -> eval state l
-    Bool False -> eval state r
-    _ -> typeError (span cond) $ "condition must have type bool, but was " ++ show cv
+    Bool True -> eval l
+    Bool False -> eval r
+    _ -> err $ typeError (span cond) $ "condition must have type bool, but was " ++ show cv
 
 -- Helper that applies a unary operator to two values.
 evalUn :: Span -> UnOpKind -> Value -> Either Error Value
@@ -48,7 +61,7 @@ evalUn s op v = case (op, v) of
   (Neg, Int x) -> Right $ Int $ -x
   (Neg, Float x) -> Right $ Float $ -x
   (Not, Bool b) -> Right $ Bool $ not b
-  _ -> typeError s $ "invalid operator " ++ show op ++ " for type " ++ typ v
+  _ -> Left $ typeError s $ "invalid operator " ++ show op ++ " for type " ++ typ v
 
 -- Helper that applies a binary operator to two values.
 evalBin :: Span -> BinOpKind -> Value -> Value -> Either Error Value
@@ -81,8 +94,9 @@ evalBin s op l r = case (op, l, r) of
   (Land, Bool x, Bool y) -> Right $ Bool $ x && y
   (Lor, Bool x, Bool y) -> Right $ Bool $ x || y
   _ ->
-    typeError s $
-      "invalid operator " ++ show op ++ " for types " ++ typ l ++ " and " ++ typ r
+    Left $
+      typeError s $
+        "invalid operator " ++ show op ++ " for types " ++ typ l ++ " and " ++ typ r
 
 -- Helper that negates the result of an expression, which is known to evaluate to a bool
 -- if it succeeds
