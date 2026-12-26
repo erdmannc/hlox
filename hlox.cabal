@@ -94,3 +94,11 @@ executable hlox
 
     -- .hs or .lhs file containing the Main module.
     main-is:          Main.hs
+
+test-suite spec
+    import:           warnings, shared
+    type:             exitcode-stdio-1.0
+
+    -- The tests are run using "cabal test"
+    main-is:          Spec.hs
+    hs-source-dirs:   test
