@@ -4,7 +4,8 @@ module Main where
 -- To add a test, add a line to the appropriate list below.
 
 import AST
-import Config (defaultConfig)
+import AST.Pretty (ppProgram)
+import Config (Config (..), Stage (..), defaultConfig)
 import Control.Exception (SomeException, try)
 import Control.Monad (unless)
 import Data.List (isInfixOf)
@@ -12,6 +13,7 @@ import Error (message)
 import Interpreter.Expr (eval)
 import Interpreter.Stmt (runProgram)
 import Interpreter.Value (ExcFlow (..), emptyEnv, runInterp)
+import Options (Command (..), parseArgs)
 import Parser (parseExpr, parseProgram)
 import Pos (SourcePos (..), Span (..), Spanned (..), mkPos)
 import System.Exit (exitFailure)
@@ -30,7 +32,9 @@ data Test = Test String (Either String Program) Expr Expected
 
 main :: IO ()
 main = do
-  results <- mapM runTest $ exprTests ++ programTests ++ astTests
+  runResults <- mapM runTest $ exprTests ++ programTests ++ astTests
+  checkResults <- sequence $ prettyTests ++ optionTests
+  let results = runResults ++ checkResults
   putStrLn $ show (length $ filter id results) ++ " of " ++ show (length results) ++ " tests passed"
   unless (and results) exitFailure
 
@@ -63,6 +67,65 @@ runTest (Test name program result expected) = do
     excMessage (EBreak _) = "break"
     excMessage (EContinue _) = "continue"
     excMessage (EReturn _ _) = "return"
+
+-- Checks a value that does not require running a program, printing a message if it is wrong
+check :: (Eq a, Show a) => String -> a -> a -> IO Bool
+check name actual expected = do
+  unless (actual == expected) $
+    putStrLn $
+      "FAILED: " ++ name ++ "\n  expected: " ++ show expected ++ "\n  but got:  " ++ show actual
+  return $ actual == expected
+
+-- Tests of pretty-printing the AST
+prettyTests :: [IO Bool]
+prettyTests =
+  [ pretty "a = 1 + 2 * b;" ["Assign a", "|- Add", "   |- 1", "   |- Mul", "      |- 2", "      |- Var b"],
+    -- the line next to the first operand's children must continue to the second operand
+    pretty
+      "(1 - -2) / \"x\";"
+      ["ExprStmt", "|- Div", "   |- Grouping", "   |  |- Sub", "   |     |- 1", "   |     |- Neg", "   |        |- 2", "   |- \"x\""],
+    pretty "var a; var b = nil;" ["VarDecl a", "VarDecl b", "|- nil"],
+    pretty
+      "if (true) break; else a ? 1.5 : false;"
+      ["If", "|- cond: true", "|- then: Break", "|- else: ExprStmt", "   |- Ternary", "      |- cond: Var a", "      |- then: 1.5", "      |- else: false"],
+    pretty "while (a) return;" ["While", "|- cond: Var a", "|- body: Return", "   |- nil"],
+    pretty "" [],
+    check
+      "pretty-print for-loop"
+      (ppProgram [noSpan $ While (parsed "a") (noSpan $ Block [noSpan Continue, noSpan Break]) (Just $ noSpan $ Print $ parsed "1")])
+      (unlines ["While", "|- cond: Var a", "|- body: Block", "|  |- Continue", "|  |- Break", "|- update: Print", "   |- 1"])
+  ]
+  where
+    pretty code expected =
+      check ("pretty-print " ++ code) (ppProgram <$> parse code) (Right $ unlines expected)
+    parse = either (Left . errorBundlePretty) Right . parseProgram defaultConfig "test"
+
+-- Tests of parsing the commandline arguments
+optionTests :: [IO Bool]
+optionTests =
+  [ args [] $ Just $ Run defaultConfig Nothing,
+    args ["a.lox"] $ Just $ Run defaultConfig (Just "a.lox"),
+    args ["--print-ast", "a.lox"] $ Just $ Run defaultConfig {printAST = True} (Just "a.lox"),
+    args ["a.lox", "--stop-after=parsing"] $
+      Just (Run defaultConfig {lastStage = Parsing} (Just "a.lox")),
+    -- switches have both variants, and the last one wins
+    args ["--nested-comments"] $ Just $ Run defaultConfig {nestedComments = True} Nothing,
+    args ["--no-nested-comments"] $ Just $ Run defaultConfig {nestedComments = False} Nothing,
+    args ["--allow-redeclaration"] $ Just $ Run defaultConfig {allowRedeclaration = True} Nothing,
+    args ["--no-allow-redeclaration"] $
+      Just (Run defaultConfig {allowRedeclaration = False} Nothing),
+    args ["--no-print-ast"] $ Just $ Run defaultConfig {printAST = False} Nothing,
+    args ["--print-ast", "--no-print-ast"] $ Just $ Run defaultConfig {printAST = False} Nothing,
+    args ["--no-print-ast", "--print-ast"] $ Just $ Run defaultConfig {printAST = True} Nothing,
+    args ["--stop-after", "execution"] $ Just $ Run defaultConfig Nothing,
+    args ["--print-ast", "--help"] $ Just ShowHelp,
+    args ["--stop-after=lexing"] Nothing,
+    args ["--stop-after"] Nothing,
+    args ["--unknown"] Nothing,
+    args ["a.lox", "b.lox"] Nothing
+  ]
+  where
+    args as = check ("arguments " ++ unwords as) $ either (const Nothing) Just $ parseArgs as
 
 -- Tests that evaluate a single expression
 exprTests :: [Test]

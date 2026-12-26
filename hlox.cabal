@@ -57,6 +57,8 @@ common shared
     other-modules:
         Config,
         AST,
+        AST.Pretty,
+        Options,
         Pos,
         Error,
         Parser,
