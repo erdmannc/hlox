@@ -50,8 +50,7 @@ import Parser.Lexer
     parenthesized,
   )
 import Parser.Pos (Span (..), Spanned (..), spanEnd, spanStart, withSpan, WithSpan (..))
-import Text.Megaparsec (choice, notFollowedBy, (<?>), (<|>))
-import Text.Megaparsec.Char (char)
+import Text.Megaparsec (choice, (<?>), (<|>))
 import Prelude hiding (span)
 
 pExpr :: Parser Expr
@@ -93,7 +92,7 @@ pDisjunction = do
   c <- pConjunction
   pExtend pSingle c
   where
-    pOr = withSpan $ Lor <$ pOperator "||" <* notFollowedBy (char '=')
+    pOr = withSpan $ Lor <$ pOperator "||"
     pSingle left = joinSpan left $ flip Binary left <$> pOr <*> pConjunction
 
 -- conjunction =>  equality ( "&&" equality )* ;
@@ -102,7 +101,7 @@ pConjunction = do
   e <- pEquality
   pExtend pSingle e
   where
-    pAnd = withSpan $ Land <$ pOperator "&&" <* notFollowedBy (char '=')
+    pAnd = withSpan $ Land <$ pOperator "&&"
     pSingle left = joinSpan left $ flip Binary left <$> pAnd <*> pEquality
 
 -- equality    =>  comparison ( ( "!=" | "==" ) comparison )* ;
@@ -137,7 +136,7 @@ pTerm = do
   pExtend pSingle f
   where
     ops = [Add <$ pOperator "+", Sub <$ pOperator "-"]
-    pOp = withSpan $ choice $ map (<* notFollowedBy (char '=')) ops
+    pOp = withSpan $ choice ops
     pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pFactor
 
 -- factor      =>  power ( ( "/" | "*" | "%" ) power )* ;
@@ -147,7 +146,7 @@ pFactor = do
   pExtend pSingle p
   where
     ops = [Mul <$ pOperator "*", Div <$ pOperator "/", Mod <$ pOperator "%"]
-    pOp = withSpan $ choice $ map (<* notFollowedBy (char '=')) ops
+    pOp = withSpan $ choice ops
     pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pPower
 
 -- power       =>  unary ( "^" unary)? ;
@@ -156,7 +155,7 @@ pPower = do
   u <- pUnary
   pExtend pSingle u
   where
-    pPow = withSpan $ Pow <$ pOperator "^" <* notFollowedBy (char '=')
+    pPow = withSpan $ Pow <$ pOperator "^"
     pSingle left = joinSpan left $ flip Binary left <$> pPow <*> pUnary
 
 -- unary       =>  ( "!" | "-" ) unary
@@ -165,7 +164,7 @@ pUnary :: Parser Expr
 pUnary = withSpan (Unary <$> pOp <*> pPrimary) <|> pPrimary
   where
     ops = [Not <$ pOperator "!", Neg <$ pOperator "-"]
-    pOp = withSpan $ choice $ map (<* notFollowedBy (char '=')) ops
+    pOp = withSpan $ choice ops
 
 -- primary     =>  NUMBER
 --               | STRING

@@ -32,10 +32,11 @@ import Text.Megaparsec
     manyTill,
     satisfy,
     takeWhileP,
+    try,
     (<?>),
     (<|>),
   )
-import Text.Megaparsec.Char (char, letterChar, space1)
+import Text.Megaparsec.Char (char, letterChar, space1, string)
 import qualified Text.Megaparsec.Char.Lexer as L
 
 -- lexer that consumes space, i.e. whitespace or comments
@@ -64,13 +65,17 @@ pSymbol :: String -> Parser String
 pSymbol s = L.symbol pSpace s <?> "'" ++ s ++ "'"
 
 -- parser for a fixed given keyword
--- TODO: for now, this does not allow parsing this like 1 + -2, which it probably should ...
 pKeyword :: String -> Parser String
-pKeyword kw = pSymbol kw <* notFollowedBy (satisfy isIdentChar)
+pKeyword kw =
+  lexeme (try (string kw <* notFollowedBy (satisfy isIdentChar))) <?> "'" ++ kw ++ "'"
 
 -- parser for a fixed given operator
 pOperator :: String -> Parser String
-pOperator op = pSymbol op <* notFollowedBy (satisfy (`elem` "+-*/^%=!&|<>?:"))
+pOperator op =
+  -- whenever an operator is a prefix of another one, the longer one continues with '=',
+  -- so this is the only character to rule out (again, before consuming whitespace).
+  -- anything else may start the next operand, e.g. in 1+-2
+  lexeme (try (string op <* notFollowedBy (char '='))) <?> "'" ++ op ++ "'"
 
 -- parser for a string literal, returning the literal without enclosing quotes
 pStringLiteral :: Parser String
@@ -125,5 +130,7 @@ reservedKeywords =
     "continue",
     "break",
     "fn",
-    "class"
+    "class",
+    -- TODO: remove this later
+    "print"
   ]
