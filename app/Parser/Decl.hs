@@ -3,7 +3,7 @@ module Parser.Decl (pFunDecl, pClassDecl) where
 -- This module defines the parsers for function and class declarations.
 {-
   classDecl      =>  "class" IDENTIFIER "{" funDecl* "}" ;
-  funDecl        =>  "fun" IDENTIFIER "(" parameters? ")" block ;
+  funDecl        =>  "fn" IDENTIFIER "(" parameters? ")" block ;
 
   parameters     =>  ( ( parameter "," )+ "/" "," )? parameter ( "," parameter )*
                      ( "," "*" ( "," parameter )* )?
@@ -18,7 +18,7 @@ module Parser.Decl (pFunDecl, pClassDecl) where
 import AST (Stmt, StmtKind)
 import Config (Parser)
 
--- funDecl        =>  "fun" IDENTIFIER "(" parameters? ")" block ;
+-- funDecl        =>  "fn" IDENTIFIER "(" parameters? ")" block ;
 -- TODO: implement this and add it to pDeclaration
 pFunDecl :: Parser Stmt -> Parser StmtKind
 pFunDecl _pBlock = undefined

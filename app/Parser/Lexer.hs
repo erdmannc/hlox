@@ -24,7 +24,6 @@ import Config (Parser, nestedComments)
 import Control.Monad (guard)
 import Control.Monad.State (get, put)
 import Data.Char (isAlphaNum)
-import Data.Scientific (toRealFloat)
 import Parser.Pos (getSourcePos, mkPos, sourceColumn, unPos)
 import Text.Megaparsec
   ( MonadParsec (notFollowedBy),
@@ -88,10 +87,11 @@ pStringLiteral = lexeme (quote *> manyTill L.charLiteral quote) <?> "string lite
 pInteger :: (Num a) => Parser a
 pInteger = L.signed pSpace (lexeme L.decimal) <?> "integer literal"
 
--- parser for float literals
+-- parser for float literals, which require a decimal point or an exponent.
+-- this backtracks, so that integers can still be parsed as such.
 -- NOTE: this conversion is unsafe in the sense that it can silently round to 0 or infinity
 pFloat :: (RealFloat a) => Parser a
-pFloat = toRealFloat <$> L.signed pSpace (lexeme L.scientific) <?> "float literal"
+pFloat = try (L.signed pSpace (lexeme L.float)) <?> "float literal"
 
 -- helper that determines which characters are valid in an identifier's tail
 isIdentChar :: Char -> Bool
@@ -109,9 +109,9 @@ pIdentifier = do
 
 -- parser combinators for parenthesized items
 parenthesized, braced, bracketed :: Parser a -> Parser a
-parenthesized = lexeme . between (char '(') (char ')')
-braced = lexeme . between (char '{') (char '}')
-bracketed = lexeme . between (char '[') (char ']')
+parenthesized = between (pSymbol "(") (pSymbol ")")
+braced = between (pSymbol "{") (pSymbol "}")
+bracketed = between (pSymbol "[") (pSymbol "]")
 
 -- the list of reserved keywords that must not be parsed as an identifier
 reservedKeywords :: [String]

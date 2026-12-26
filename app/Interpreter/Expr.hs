@@ -10,7 +10,7 @@ import AST
     Literal (..),
     UnOpKind (..),
   )
-import Error (Error, nameError, typeError)
+import Error (Error, nameError, runtimeError, typeError)
 import Interpreter.Value (Interp, Value (..), findCell, readCell, throwErr, typ)
 import Parser.Pos (Span, Spanned (..))
 import Prelude hiding (span)
@@ -41,8 +41,11 @@ eval' _ (Grouping e) = eval e
 eval' spn (Unary op e) = eval e >>= liftEval . evalUn spn (val op)
 eval' spn (Binary op l r) = do
   lv <- eval l
-  rv <- eval r
-  liftEval $ evalBin spn (val op) lv rv
+  case (val op, lv) of
+    -- logical operators only evaluate their right operand if it affects the result
+    (Land, Bool False) -> return lv
+    (Lor, Bool True) -> return lv
+    _ -> eval r >>= liftEval . evalBin spn (val op) lv
 eval' _ (Ternary cond l r) = do
   cv <- eval cond
   case cv of
@@ -64,9 +67,15 @@ evalBin s op l r = case (op, l, r) of
   (Add, Int x, Int y) -> Right $ Int $ x + y
   (Sub, Int x, Int y) -> Right $ Int $ x - y
   (Mul, Int x, Int y) -> Right $ Int $ x * y
+  (Div, Int _, Int 0) -> Left $ runtimeError s "division by zero"
+  -- dividing the smallest integer by -1 overflows, which div does not wrap, but fails on
+  (Div, Int x, Int (-1)) -> Right $ Int $ -x
   (Div, Int x, Int y) -> Right $ Int $ x `div` y
+  (Mod, Int _, Int 0) -> Left $ runtimeError s "modulo by zero"
   (Mod, Int x, Int y) -> Right $ Int $ x `mod` y
-  (Pow, Int x, Int y) -> Right $ Int $ x ^ y
+  (Pow, Int x, Int y)
+    | y < 0 -> Left $ runtimeError s "negative exponent for integer power"
+    | otherwise -> Right $ Int $ x ^ y
   (Add, Float x, Float y) -> Right $ Float $ x + y
   (Sub, Float x, Float y) -> Right $ Float $ x - y
   (Mul, Float x, Float y) -> Right $ Float $ x * y
@@ -79,28 +88,25 @@ evalBin s op l r = case (op, l, r) of
   (Equal, Nil, Nil) -> Right $ Bool True
   (Equal, Nil, _) -> Right $ Bool False
   (Equal, _, Nil) -> Right $ Bool False
-  (Nequal, _, _) -> negateVal $ evalBin s Equal l r
+  (Nequal, _, _) -> case evalBin s Equal l r of
+    Right (Bool b) -> Right $ Bool $ not b
+    _ -> invalid
   (Less, Int x, Int y) -> Right $ Bool $ x < y
   (Less, Float x, Float y) -> Right $ Bool $ x < y
   (Lequal, Int x, Int y) -> Right $ Bool $ x <= y
   (Lequal, Float x, Float y) -> Right $ Bool $ x <= y
-  (Greater, _, _) -> negateVal $ evalBin s Lequal l r
-  (Gequal, _, _) -> negateVal $ evalBin s Less l r
+  (Greater, Int x, Int y) -> Right $ Bool $ x > y
+  (Greater, Float x, Float y) -> Right $ Bool $ x > y
+  (Gequal, Int x, Int y) -> Right $ Bool $ x >= y
+  (Gequal, Float x, Float y) -> Right $ Bool $ x >= y
   (Land, Bool x, Bool y) -> Right $ Bool $ x && y
   (Lor, Bool x, Bool y) -> Right $ Bool $ x || y
-  _ ->
-    Left $
-      typeError s $
-        "invalid operator " ++ show op ++ " for types " ++ typ l ++ " and " ++ typ r
-
--- Helper that negates the result of an expression, which is known to evaluate to a bool
--- if it succeeds
-{-# INLINE negateVal #-}
-negateVal :: Either Error Value -> Either Error Value
-negateVal v = case v of
-  Right (Bool b) -> Right $ Bool $ not b
-  e@(Left _) -> e
-  _ -> error "unreachable"
+  _ -> invalid
+  where
+    invalid =
+      Left $
+        typeError s $
+          "invalid operator " ++ show op ++ " for types " ++ typ l ++ " and " ++ typ r
 
 {-# INLINE evalLit #-}
 evalLit :: Literal -> Either Error Value

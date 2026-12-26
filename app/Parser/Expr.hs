@@ -6,7 +6,7 @@ module Parser.Expr (pExpr) where
 --
 -- expression  =>  lambda
 --               | ternary ;
--- lambda      =>  "fun" "(" parameters? ")" block ;  (for parameters and block see stmts)
+-- lambda      =>  "fn" "(" parameters? ")" block ;  (for parameters and block see stmts)
 -- ternary     =>  disjunction "?" comparison ":" ternary
 --               | disjunction
 -- disjunction =>  conjunction ( "||" conjunction )* ;
@@ -14,11 +14,11 @@ module Parser.Expr (pExpr) where
 -- equality    =>  comparison ( ( "!=" | "==" ) comparison )* ;
 -- comparison  =>  term ( ( ">" | ">=" | "<" | "<=" ) term )* ;
 -- term        =>  factor ( ( "-" | "+" ) factor )* ;
--- factor      =>  power ( ( "/" | "*" | "%" ) power )* ;
--- power       =>  unary ( "^" unary)? ;
+-- factor      =>  unary ( ( "/" | "*" | "%" ) unary )* ;
 -- unary       =>  ( "!" | "-" ) unary
---               | call ;
--- call        =>  primary ( "(" arguments? ")" )* ;
+--               | power ;
+-- power       =>  call ( "^" unary )? ;
+-- call       =>  primary ( "(" arguments? ")" )* ;
 -- primary     =>  NUMBER
 --               | STRING
 --               | "true"
@@ -111,7 +111,7 @@ pEquality = do
   pExtend pSingle c
   where
     pOp = withSpan $ (Equal <$ pOperator "==") <|> (Nequal <$ pOperator "!=")
-    pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pEquality
+    pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pComparison
 
 -- comparison  =>  term ( ( ">" | ">=" | "<" | "<=" ) term )* ;
 pComparison :: Parser Expr
@@ -139,32 +139,33 @@ pTerm = do
     pOp = withSpan $ choice ops
     pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pFactor
 
--- factor      =>  power ( ( "/" | "*" | "%" ) power )* ;
+-- factor      =>  unary ( ( "/" | "*" | "%" ) unary )* ;
 pFactor :: Parser Expr
 pFactor = do
-  p <- pPower
-  pExtend pSingle p
-  where
-    ops = [Mul <$ pOperator "*", Div <$ pOperator "/", Mod <$ pOperator "%"]
-    pOp = withSpan $ choice ops
-    pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pPower
-
--- power       =>  unary ( "^" unary)? ;
-pPower :: Parser Expr
-pPower = do
   u <- pUnary
   pExtend pSingle u
   where
-    pPow = withSpan $ Pow <$ pOperator "^"
-    pSingle left = joinSpan left $ flip Binary left <$> pPow <*> pUnary
+    ops = [Mul <$ pOperator "*", Div <$ pOperator "/", Mod <$ pOperator "%"]
+    pOp = withSpan $ choice ops
+    pSingle left = joinSpan left $ flip Binary left <$> pOp <*> pUnary
 
 -- unary       =>  ( "!" | "-" ) unary
---               | call ;
+--               | power ;
 pUnary :: Parser Expr
-pUnary = withSpan (Unary <$> pOp <*> pPrimary) <|> pPrimary
+pUnary = withSpan (Unary <$> pOp <*> pUnary) <|> pPower
   where
     ops = [Not <$ pOperator "!", Neg <$ pOperator "-"]
     pOp = withSpan $ choice ops
+
+-- power       =>  call ( "^" unary )? ;
+-- Note that this binds stronger than a unary operator to its left, i.e. -2^2 is -(2^2), but
+-- still allows one in the exponent. Since unary includes power, it is right-associative.
+pPower :: Parser Expr
+pPower = do
+  p <- pPrimary
+  joinSpan p (flip Binary p <$> pPow <*> pUnary) <|> return p <?> "binary operator"
+  where
+    pPow = withSpan $ Pow <$ pOperator "^"
 
 -- primary     =>  NUMBER
 --               | STRING
@@ -186,10 +187,11 @@ pPrimary =
 pLiteral :: Parser Literal
 pLiteral =
   choice
-    [ LInt <$> pInteger,
+    [ -- floats must be tried first, since an integer is a prefix of a float
       LFloat <$> pFloat,
+      LInt <$> pInteger,
       LStr <$> pStringLiteral,
       LTrue <$ pKeyword "true",
-      LFalse <$ pKeyword "true",
+      LFalse <$ pKeyword "false",
       LNil <$ pKeyword "nil"
     ]
