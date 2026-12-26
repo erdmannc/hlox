@@ -19,7 +19,7 @@ main = do
   args <- getArgs
   -- TODO: parse from commandline args
   let config = defaultConfig
-  env <- emptyEnv
+  env <- emptyEnv config
   case args of
     [] -> repl config env
     [fname] -> do

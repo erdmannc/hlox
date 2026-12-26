@@ -15,6 +15,9 @@ import Interpreter.Value
     Value (..),
     bind,
     bindGlobal,
+    checkGlobal,
+    checkLocal,
+    enterBlock,
     findCell,
     newCell,
     throwErr,
@@ -35,7 +38,9 @@ run' :: Span -> StmtKind -> Interp ()
 run' _ (ExprStmt e) = void $ eval e
 -- a variable declaration creates a new cell containing the evaluated initializer (if any).
 -- NOTE: declarations within a block are handled by runBlock, so this one must be global
-run' _ (VarDecl v initial) = traverse eval initial >>= newCell >>= bindGlobal v
+run' spn (VarDecl v initial) = do
+  checkGlobal spn v
+  traverse eval initial >>= newCell >>= bindGlobal v
 -- an assignment updates the cell of an existing variable to the evaluated rhs
 run' spn (Assign v e) = do
   ev <- eval e
@@ -87,9 +92,12 @@ run' _ _ = undefined
 -- the statements following its declaration, so these run in an extended environment.
 -- The previous environment is automatically restored after the block.
 runBlock :: [Stmt] -> Interp ()
-runBlock [] = return ()
-runBlock (s : rest) = case val s of
-  VarDecl v initial -> do
-    cell <- traverse eval initial >>= newCell
-    local (bind v cell) (runBlock rest)
-  _ -> run s >> runBlock rest
+runBlock = local enterBlock . runStmts
+  where
+    runStmts [] = return ()
+    runStmts (s : rest) = case val s of
+      VarDecl v initial -> do
+        checkLocal (span s) v
+        cell <- traverse eval initial >>= newCell
+        local (bind v cell) (runStmts rest)
+      _ -> run s >> runStmts rest
