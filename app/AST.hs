@@ -6,7 +6,6 @@ module AST
     Literal (..),
     ExprKind (..),
     Expr,
-    Parser,
     StmtKind(..),
     Stmt,
     Program,
@@ -20,8 +19,7 @@ where
 -- represented by the "Kind" suffix, and a version augmenting the item with positional
 -- information (i.e. its span).
 
-import Config (Parser)
-import Parser.Pos (Spanned)
+import Pos (Spanned)
 import Prelude hiding (span)
 
 -- Unary Operators
@@ -72,7 +70,7 @@ instance Show BinOpKind where
     Lor -> "||"
 
 -- Literal Values
-data Literal = LFloat Float | LInt Int | LStr String | LTrue | LFalse | LNil
+data Literal = LFloat Double |LInt Int | LStr String | LTrue | LFalse | LNil
   deriving (Show)
 
 -- Expressions
@@ -99,7 +97,8 @@ data StmtKind
   | Assign String Expr
   | Block [Stmt]
   | If Expr Stmt (Maybe Stmt)
-  | While Expr Stmt Bool
+  | -- the optional statement is a for-loop's update, which is run after each iteration
+    While Expr Stmt (Maybe Stmt)
   | Break
   | Continue
   | Return Expr

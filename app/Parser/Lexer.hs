@@ -20,16 +20,20 @@ where
 -- a token, but none before it (meaning that the top-level parser should also
 -- consume any preceding whitespace).
 
-import Config (Parser, nestedComments)
-import Control.Monad (guard)
+import Config (nestedComments)
+import Control.Monad (when)
 import Control.Monad.State (get, put)
 import Data.Char (isAlphaNum)
-import Parser.Pos (getSourcePos, mkPos, sourceColumn, unPos)
+import Parser.Core (Parser)
+import Pos (mkPos, sourceColumn, unPos)
 import Text.Megaparsec
   ( MonadParsec (notFollowedBy),
     between,
+    getOffset,
+    getSourcePos,
     manyTill,
     satisfy,
+    setOffset,
     takeWhileP,
     try,
     (<?>),
@@ -84,8 +88,14 @@ pStringLiteral = lexeme (quote *> manyTill L.charLiteral quote) <?> "string lite
 
 -- parser for integer literals
 -- TODO: do we also need one for unsigned literals?
-pInteger :: (Num a) => Parser a
-pInteger = L.signed pSpace (lexeme L.decimal) <?> "integer literal"
+pInteger :: Parser Int
+pInteger = L.signed pSpace (lexeme bounded) <?> "integer literal"
+  where
+    -- parse to an unbounded integer first, since parsing to an Int would silently overflow
+    bounded = do
+      n <- L.decimal
+      when (n > toInteger (maxBound :: Int)) $ fail "integer literal is too large"
+      return $ fromInteger n
 
 -- parser for float literals, which require a decimal point or an exponent.
 -- this backtracks, so that integers can still be parsed as such.
@@ -100,8 +110,11 @@ isIdentChar c = isAlphaNum c || c == '_'
 -- parser for a (non-reserved) identifier
 pIdentifier :: Parser String
 pIdentifier = do
+  offset <- getOffset
   ident <- lexeme ((:) <$> firstLetter <*> letters) <?> "identifier"
-  guard (ident `notElem` reservedKeywords)
+  when (ident `elem` reservedKeywords) $
+    -- report the error at the start of the keyword instead of after it
+    setOffset offset >> fail ("unexpected keyword '" ++ ident ++ "'")
   return ident
   where
     firstLetter = letterChar <|> char '_'

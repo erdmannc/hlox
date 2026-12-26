@@ -12,7 +12,7 @@ import AST
   )
 import Error (Error, nameError, runtimeError, typeError)
 import Interpreter.Value (Interp, Value (..), findCell, readCell, throwErr, typ)
-import Parser.Pos (Span, Spanned (..))
+import Pos (Span, Spanned (..))
 import Prelude hiding (span)
 
 -- Helper that lifts the result of a pure evaluation into the interpreter
@@ -64,6 +64,9 @@ evalUn s op v = case (op, v) of
 -- Helper that applies a binary operator to two values.
 evalBin :: Span -> BinOpKind -> Value -> Value -> Either Error Value
 evalBin s op l r = case (op, l, r) of
+  -- if only one operand is a float, convert the other one (if the operator supports floats)
+  (_, Int x, Float _) | supportsFloat -> evalBin s op (Float $ fromIntegral x) r
+  (_, Float _, Int y) | supportsFloat -> evalBin s op l (Float $ fromIntegral y)
   (Add, Int x, Int y) -> Right $ Int $ x + y
   (Sub, Int x, Int y) -> Right $ Int $ x - y
   (Mul, Int x, Int y) -> Right $ Int $ x * y
@@ -81,13 +84,16 @@ evalBin s op l r = case (op, l, r) of
   (Mul, Float x, Float y) -> Right $ Float $ x * y
   (Div, Float x, Float y) -> Right $ Float $ x / y
   (Pow, Float x, Float y) -> Right $ Float $ x ** y
+  (Add, Str x, Str y) -> Right $ Str $ x ++ y
   (Equal, Int x, Int y) -> Right $ Bool $ x == y
   (Equal, Float x, Float y) -> Right $ Bool $ x == y
   (Equal, Bool x, Bool y) -> Right $ Bool $ x == y
   (Equal, Str x, Str y) -> Right $ Bool $ x == y
   (Equal, Nil, Nil) -> Right $ Bool True
-  (Equal, Nil, _) -> Right $ Bool False
-  (Equal, _, Nil) -> Right $ Bool False
+  -- TODO: functions need an identity in order to be comparable
+  (Equal, Closure {}, Closure {}) -> invalid
+  -- values of different types are never equal
+  (Equal, _, _) -> Right $ Bool False
   (Nequal, _, _) -> case evalBin s Equal l r of
     Right (Bool b) -> Right $ Bool $ not b
     _ -> invalid
@@ -103,6 +109,7 @@ evalBin s op l r = case (op, l, r) of
   (Lor, Bool x, Bool y) -> Right $ Bool $ x || y
   _ -> invalid
   where
+    supportsFloat = op `notElem` [Mod, Land, Lor]
     invalid =
       Left $
         typeError s $

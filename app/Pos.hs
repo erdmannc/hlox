@@ -1,22 +1,17 @@
-module Parser.Pos
+module Pos
   ( SourcePos (..),
     Spanned (..),
     Span (..),
     WithSpan (..),
-    getSourcePos,
     mkPos,
     unPos,
-    withSpan,
   )
 where
 
 -- This module defines datatypes and utilities for positions in the source code
 -- as well as spans that AST items have.
 
-import Config (Parser)
-import Control.Monad.State (get)
-import Text.Megaparsec (getSourcePos)
-import Text.Megaparsec.Pos (SourcePos (..), mkPos, sourceColumn, sourceLine, sourceName, unPos)
+import Text.Megaparsec.Pos (SourcePos (..), mkPos, unPos)
 import Prelude hiding (span)
 
 -- Helper datatypes and accessor functions for AST items' positional information.
@@ -44,12 +39,3 @@ instance (Eq a) => Eq (Spanned a) where
 -- support pretty-printing of spanned AST items whenever the item can be printed
 instance (Show a) => Show (Spanned a) where
   showsPrec d = showsPrec d . val
-
--- parser combinator that parses a spanned version of a parsed item
-withSpan :: Parser a -> Parser (Spanned a)
-withSpan p = do
-  from <- getSourcePos
-  x <- p
-  (_, to) <- get
-  let s = Span {spanStart = from, spanEnd = to}
-  return Spanned {val = x, span = s}

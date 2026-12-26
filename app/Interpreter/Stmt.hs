@@ -23,7 +23,7 @@ import Interpreter.Value
     throwErr,
     writeCell,
   )
-import Parser.Pos (Span, Spanned (..))
+import Pos (Span, Spanned (..))
 import Prelude hiding (span)
 
 -- A program executes its declarations sequentially
@@ -59,30 +59,23 @@ run' _ (If cond thn els) = do
   let arm = if cb then Just thn else els
   forM_ arm run
 -- a while loop runs its body as long as the condition evaluates to true
-run' _ (While cond body desugared) = loop `catchError` onBreak
+run' _ (While cond body update) = loop `catchError` onBreak
   where
     loop = do
       cv <- eval cond
       cb <- case cv of
         Bool b -> return b
         _ -> throwErr $ typeError (span cond) "loop-condition must evaluate to bool"
-      when cb $ (run body `catchError` onContinue) >> loop
+      when cb $ (run body `catchError` onContinue) >> forM_ update run >> loop
 
-    -- a break ends the whole loop, whereas a continue only ends the current iteration,
-    -- potentially running an update-statement first.
+    -- a break ends the whole loop, whereas a continue only ends the current iteration, i.e.
+    -- the update-statement (if there is one) is still run.
     -- in all other cases (i.e. an error or return), simply propagate that upwards
     onBreak, onContinue :: ExcFlow -> Interp ()
     onBreak (EBreak _) = return ()
     onBreak exc = throwError exc
-    onContinue (EContinue _) = runUpdate
+    onContinue (EContinue _) = return ()
     onContinue exc = throwError exc
-
-    -- helper that runs the loop's update statement (if there is one)
-    runUpdate
-      | not desugared = return ()
-      | otherwise = case val body of
-          Block [_, update] -> run update
-          _ -> error "invalid body representation of desugard for-loop"
 -- break and continue statements simply abort with the appropriate control flow
 run' spn Break = throwError $ EBreak spn
 run' spn Continue = throwError $ EContinue spn

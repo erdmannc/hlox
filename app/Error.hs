@@ -13,7 +13,8 @@ where
 -- Note that since errors are meant to be displayed, all indices are 1-based.
 
 import Data.List (intercalate)
-import Parser.Pos (Span, WithSpan (..), sourceColumn, sourceLine, spanEnd, spanStart, unPos)
+import Pos (Span, WithSpan (..), sourceColumn, sourceLine, spanEnd, spanStart, unPos)
+import Text.Megaparsec.Pos (sourcePosPretty)
 import Text.Printf (printf)
 import Prelude hiding (span)
 
@@ -61,7 +62,7 @@ ppError e@(Error _ msg) code = header ++ "\n" ++ excerpts ++ "\n" ++ msg
         mkUnderline (frm, to) = replicate (frm - 1) ' ' ++ replicate (to - frm) '^' ++ "^"
     -- now construct the actual error pretty-print:
     -- first a header displaying the (first) location of the error
-    header = show (start e)
+    header = sourcePosPretty (start e) ++ ":"
     -- then each erroneous line with its underline and some padding before it
     padlen = length $ show lineEnd
     excerpts = intercalate "\n" $ zipWith3 excerpt errLineNos errLines underlines

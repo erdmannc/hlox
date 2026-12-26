@@ -34,10 +34,10 @@ module Parser.Stmt (pDeclaration) where
 -- so it is simply disallowed.
 
 import AST (BinOpKind (..), Expr, ExprKind (..), Literal (..), Stmt, StmtKind (..))
-import Config (Parser)
+import Parser.Core (Parser, withSpan)
 import Parser.Expr (pExpr)
 import Parser.Lexer (pIdentifier, pKeyword, pOperator, pSymbol, parenthesized)
-import Parser.Pos (Span, Spanned (..), withSpan)
+import Pos (Span, Spanned (..))
 import Text.Megaparsec (choice, try, (<?>), (<|>))
 import Prelude hiding (span)
 
@@ -99,7 +99,9 @@ pExprOrAssign = (try pAssign <|> ExprStmt <$> pExpr) <* pSemi
           Just Mul <$ pOperator "*=",
           Just Div <$ pOperator "/=",
           Just Mod <$ pOperator "%=",
-          Just Pow <$ pOperator "^="
+          Just Pow <$ pOperator "^=",
+          Just Land <$ pOperator "&&=",
+          Just Lor <$ pOperator "||="
         ]
 
     mkRhs :: Spanned (Maybe BinOpKind) -> Expr -> Expr -> Expr
@@ -130,7 +132,7 @@ pIf = pKeyword "if" *> (If <$> parenthesized pExpr <*> pStmt <*> pElse)
 
 -- whileStmt      =>  "while" "(" expression ")" statement ;
 pWhile :: Parser StmtKind
-pWhile = pKeyword "while" *> (While <$> parenthesized pExpr <*> pStmt <*> pure False)
+pWhile = pKeyword "while" *> (While <$> parenthesized pExpr <*> pStmt <*> pure Nothing)
 
 -- forStmt        =>  "for" "(" ( varDecl | exprOrAssign | ";" )
 --                   expression? ";" exprOrAssign? ")" statement ;

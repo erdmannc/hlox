@@ -39,7 +39,7 @@ import AST
     Literal (..),
     UnOpKind (..),
   )
-import Config (Parser)
+import Parser.Core (Parser, withSpan)
 import Parser.Lexer
   ( pIdentifier,
     pInteger,
@@ -49,7 +49,7 @@ import Parser.Lexer
     pOperator,
     parenthesized,
   )
-import Parser.Pos (Span (..), Spanned (..), spanEnd, spanStart, withSpan, WithSpan (..))
+import Pos (Span (..), Spanned (..), WithSpan (..))
 import Text.Megaparsec (choice, (<?>), (<|>))
 import Prelude hiding (span)
 

@@ -3,7 +3,7 @@ module Parser (parseProgram, parseExpr) where
 -- This module is the entry point to parsing: it defines the parser for full programs and
 -- provides functions to run parsers on source code, hiding the parser's internal state.
 -- The parser modules build on each other in the following order:
---   Parser.Pos    positions and spans
+--   Parser.Core   the type of parsers and how they produce spanned items
 --   Parser.Lexer  tokens
 --   Parser.Expr   expressions
 --   Parser.Decl   function and class declarations
@@ -11,13 +11,14 @@ module Parser (parseProgram, parseExpr) where
 --   Parser        full programs
 
 import AST (Expr, Program)
-import Config (Config, Parser)
+import Config (Config)
 import Control.Monad.State (evalStateT)
 import Data.Void (Void)
+import Parser.Core (Parser)
 import Parser.Expr (pExpr)
 import Parser.Lexer (pSpace)
-import Parser.Pos (SourcePos (..))
 import Parser.Stmt (pDeclaration)
+import Pos (SourcePos (..))
 import Text.Megaparsec (ParseErrorBundle, eof, many, pos1, runParser, (<?>))
 
 -- program        =>  declaration* EOF ;

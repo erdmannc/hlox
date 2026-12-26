@@ -16,7 +16,7 @@ module Parser.Decl (pFunDecl, pClassDecl) where
 -- their argument.
 
 import AST (Stmt, StmtKind)
-import Config (Parser)
+import Parser.Core (Parser)
 
 -- funDecl        =>  "fn" IDENTIFIER "(" parameters? ")" block ;
 -- TODO: implement this and add it to pDeclaration

@@ -43,7 +43,7 @@ category:           Toy Programming Language
 build-type:         Simple
 
 -- Extra doc files to be distributed with the package, such as a CHANGELOG or a README.
-extra-doc-files:    CHANGELOG.md
+-- extra-doc-files:
 
 -- Extra source files to be distributed with the package, such as examples, or a tutorial module.
 -- extra-source-files:
@@ -51,20 +51,16 @@ extra-doc-files:    CHANGELOG.md
 common warnings
     ghc-options: -Wall -Wextra
 
-executable hlox
-    -- Import common warning flags.
-    import:           warnings
-
-    -- .hs or .lhs file containing the Main module.
-    main-is:          Main.hs
-
-    -- Modules included in this executable, other than Main.
+-- Everything shared between the executable and the tests
+common shared
+    -- Modules included in this package, other than Main.
     other-modules:
         Config,
         AST,
+        Pos,
         Error,
         Parser,
-        Parser.Pos,
+        Parser.Core,
         Parser.Lexer,
         Parser.Expr,
         Parser.Decl,
@@ -84,7 +80,6 @@ executable hlox
         containers ^>= 0.6.7,
         mtl ^>= 2.3.1,
         megaparsec ^>= 9.7.0,
-        scientific ^>= 0.3.8.0,
         haskeline ^>= 0.8.2.1,
         exceptions ^>= 0.10.7,
 
@@ -93,3 +88,9 @@ executable hlox
 
     -- Base language which the package is written in.
     default-language: Haskell2010
+
+executable hlox
+    import:           warnings, shared
+
+    -- .hs or .lhs file containing the Main module.
+    main-is:          Main.hs

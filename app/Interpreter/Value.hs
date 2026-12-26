@@ -1,5 +1,6 @@
 module Interpreter.Value
   ( Value (..),
+    display,
     typ,
     Interp,
     runInterp,
@@ -35,18 +36,20 @@ import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import qualified Data.Map as M
 import qualified Data.Set as S
 import Error (Error, nameError)
-import Parser.Pos (Span)
+import Pos (Span)
 
 -- The different values an expression or variable might have at runtime.
 -- A closure consists of a function's arguments and body as well as the environment the
 -- function was defined in.
+-- The fields are strict, since repeatedly updating a variable without inspecting it would
+-- otherwise build up a long chain of unevaluated computations.
 data Value
-  = Int Int
-  | Float Float
-  | Str String
-  | Bool Bool
+  = Int !Int
+  | Float !Double
+  | Str !String
+  | Bool !Bool
   | Nil
-  | Closure [Argument] Stmt Env
+  | Closure ![Argument] !Stmt !Env
 
 instance Show Value where
   show (Int i) = show i
@@ -56,6 +59,12 @@ instance Show Value where
   show (Bool False) = "false"
   show Nil = "nil"
   show (Closure {}) = "<function>"
+
+-- The representation of a value in a program's output. In contrast to show, which represents
+-- a value as it is written in the source code, this does not quote or escape strings.
+display :: Value -> String
+display (Str str) = str
+display v = show v
 
 typ :: Value -> String
 typ (Int _) = "int"
