@@ -69,9 +69,11 @@ executable hlox
         Parser.Expr,
         Parser.Decl,
         Parser.Stmt,
+        Interpreter,
         Interpreter.Value,
         Interpreter.Expr,
         Interpreter.Stmt,
+        Repl,
 
     -- LANGUAGE extensions used by modules in this package.
     -- other-extensions:
@@ -83,7 +85,8 @@ executable hlox
         mtl ^>= 2.3.1,
         megaparsec ^>= 9.7.0,
         scientific ^>= 0.3.8.0,
-        unix ^>= 2.8.4.0,
+        haskeline ^>= 0.8.2.1,
+        exceptions ^>= 0.10.7,
 
     -- Directories containing source files.
     hs-source-dirs:   app
