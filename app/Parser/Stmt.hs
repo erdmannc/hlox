@@ -1,9 +1,9 @@
-module Parser.Stmt (pStmt, pDeclaration) where
+module Parser.Stmt (pDeclaration) where
 
 -- This module defines a parser for statement as well as all kinds of statements.
+-- Function and class declarations are defined in Parser.Decl.
 {-
-  program        =>  declaration* EOF ;
-  declaration    =>  classDecl
+  declaration   =>  classDecl
                    | funDecl
                    | varDecl
                    | statement
@@ -17,9 +17,7 @@ module Parser.Stmt (pStmt, pDeclaration) where
                    | "continue" ;
   exprOrAssign   =>  exprStmt
                    | assignment ;
-  classDecl      =>  "class" IDENTIFIER "{" funDecl* "}" ;
   exprStmt       =>  expression ";" ;
-  funDecl        =>  "fun" IDENTIFIER "(" parameters? ")" block ;
   varDecl        =>  "var" IDENTIFIER ( "=" expression )? ";" ;
   assignOp       =>  "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "^=" | "&&=" | "||="
   assignment     =>  IDENTIFIER assignOp expression ";" ;
@@ -29,10 +27,6 @@ module Parser.Stmt (pStmt, pDeclaration) where
   forStmt        =>  "for" "(" ( varDecl | exprOrAssign | ";" )
                      expression? ";" exprOrAssign? ")" statement ;
   returnStmt     =>  "return" expression? ";" ;
-
-  parameters     =>  ( ( parameter "," )+ "/" "," )? parameter ( "," parameter )*
-                     ( "," "*" ( "," parameter )* )?
-  parameter      =>  IDENTIFIER ( "=" expression )? ;
 -}
 
 -- Note: While technically permitted by the grammar, we disallow expression-statements
@@ -72,14 +66,16 @@ pStmt :: Parser Stmt
 pStmt = withSpan (choice stmtTypes) <?> "statement"
   where
     stmtTypes =
-      [ pExprOrAssign,
-        pIf,
-        pWhile,
-        pFor,
-        pReturn,
-        pBlock,
-        Break <$ pKeyword "break" <* pSemi,
-        Continue <$ pKeyword "continue" <* pSemi
+      [ pIf <?> "if-statement",
+        pWhile <?> "while-loop",
+        -- pFor,
+        pReturn <?> "return",
+        -- pBlock,
+        Break <$ pKeyword "break" <* pSemi <?> "break",
+        Continue <$ pKeyword "continue" <* pSemi <?> "continue",
+        -- TODO: remove this later
+        (pKeyword "print" *> (Print <$> pExpr <?> "expr to be printed") <* pSemi) <?> "print",
+        pExprOrAssign
       ]
 
 -- exprOrAssign   =>  exprStmt
@@ -138,6 +134,7 @@ pWhile = pKeyword "while" *> (While <$> parenthesized pExpr <*> pStmt <*> pure F
 
 -- forStmt        =>  "for" "(" ( varDecl | exprOrAssign | ";" )
 --                   expression? ";" exprOrAssign? ")" statement ;
+-- TODO: implement this
 pFor :: Parser StmtKind
 pFor = undefined
 

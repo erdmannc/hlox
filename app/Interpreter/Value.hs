@@ -1,29 +1,46 @@
-{-# LANGUAGE TypeFamilies #-}
-
 module Interpreter.Value
   ( Value (..),
-    Env,
-    Lookup (..),
-    ProgState,
-    Frame (..),
-    Frames (..),
-    ExcFlow (..),
     typ,
+    Interp,
+    runInterp,
+    ExcFlow (..),
+    throwErr,
+    Env,
+    Cell,
+    emptyEnv,
+    newCell,
+    bind,
+    bindGlobal,
+    findCell,
+    readCell,
+    writeCell,
   )
 where
 
 -- This module defines the values that expressions and variables can have at runtime
--- within the interpreter.
+-- within the interpreter, the environment storing the variables, and the monad that the
+-- interpreter runs in.
 
-import Error (Error)
-import Data.Kind (Type)
-import Data.List.NonEmpty (NonEmpty (..), nonEmpty, singleton, uncons, (<|))
+import AST (Argument, Stmt)
+import Control.Applicative ((<|>))
+import Control.Monad.Except (ExceptT, runExceptT, throwError)
+import Control.Monad.IO.Class (liftIO)
+import Control.Monad.Reader (ReaderT, ask, runReaderT)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import qualified Data.Map as M
-import Prelude hiding (lookup)
+import Error (Error)
+import Parser.Pos (Span)
 
--- The different values an expression or variable might have at runtime
-data Value = Int Int | Float Float | Str String | Bool Bool | Nil
-  deriving (Eq)
+-- The different values an expression or variable might have at runtime.
+-- A closure consists of a function's arguments and body as well as the environment the
+-- function was defined in.
+data Value
+  = Int Int
+  | Float Float
+  | Str String
+  | Bool Bool
+  | Nil
+  | Closure [Argument] Stmt Env
 
 instance Show Value where
   show (Int i) = show i
@@ -32,6 +49,7 @@ instance Show Value where
   show (Bool True) = "true"
   show (Bool False) = "false"
   show Nil = "nil"
+  show (Closure {}) = "<function>"
 
 typ :: Value -> String
 typ (Int _) = "int"
@@ -39,82 +57,67 @@ typ (Float _) = "float"
 typ (Str _) = "str"
 typ (Bool _) = "bool"
 typ Nil = "nil"
+typ (Closure {}) = "function"
 
-data Lookup = Defined Value | Declared | Missing
+-- A cell is the mutable storage of a single variable. It is empty as long as the variable
+-- is declared, but not yet initialized.
+type Cell = IORef (Maybe Value)
 
--- A frame allows looking up, declaring, and defining variables
-class Frame f where
-  type Variable f :: Type
-  empty :: f
-  declare :: f -> Variable f -> f
-  set :: f -> Variable f -> Value -> f
-  lookup :: f -> Variable f -> Lookup
+-- A scope determines which variables are visible and which cells they refer to
+type Scope = M.Map String Cell
 
--- To actually interpret a program, we need multiple frames, which support pushing
--- a new (empty) frame and popping the topmost frame
-class Frame f => Frames f where
-  push :: f -> f
-  pop :: f -> f
-
--- A (nonempty) stack of frames can also be used as a frame, working on the topmost one
-instance (Frame f) => Frame (NonEmpty f) where
-  type Variable (NonEmpty f) = Variable f
-  empty = singleton empty
-  declare (f :| fs) v = declare f v :| fs
-  -- TODO: this is wrong! first find the first frame where the variable exists!
-  set stack@(frame :| frames) v x = case trySet stack of
-    -- if some frame already contained the variable, the helper updated it
-    Just stack' -> stack'
-    -- otherwise, just set the variable in the topmost frame
-    Nothing -> set frame v x :| frames
-    where
-      -- helper that tries to update the variable in the topmost frame where it exists
-      -- (i.e. is defined or declared), returning the updated stack or Nothing
-      trySet (f :| fs) = case lookup f v of
-        -- if the topmost frame does not contain the variable, check the remaining frames
-        Missing -> case nonEmpty fs of
-          -- if there are no remaining frames, terminate
-          Nothing -> Nothing
-          -- otherwise recurse
-          Just fs' -> case trySet fs' of
-            Just fs'' -> Just $ f <| fs''
-            Nothing -> Nothing
-        -- if the topmost frame does contain the variable, update it in the topmost
-        -- frame, returning the full updated stack
-        _ -> Just $ set f v x :| fs
-
-  lookup (f :| fs) v = case lookup f v of
-    Missing -> case nonEmpty fs of
-      Nothing -> Missing
-      Just fs' -> lookup fs' v
-    x -> x
-
--- A (nonempty) stack of frames is also the most straightforward program state
-instance Frame f => Frames (NonEmpty f) where
-  push fs = empty <| fs
-  pop fs = case uncons fs of
-    (_, Just fs') -> fs'
-    (_, Nothing) -> error "attempting to pop empty stack of frames"
-
--- An environment is given by a map from variables to values.
--- Variables that are defined have an actual value, whereas variables that are declared,
--- but not yet defined have no value (even though they do exist in the map).
-newtype Env = Env (M.Map String (Maybe Value))
-
--- A program's state is then just the list of frames active in the current scope.
-type ProgState = NonEmpty Env
-
--- An Env is the simplest example of a frame consisting of just a single map.
-instance Frame Env where
-  type Variable Env = String
-  empty = Env M.empty
-  declare (Env m) v = Env $ M.insert v Nothing m
-  set (Env m) v x = Env $ M.insert v (Just x) m
-  lookup (Env m) v = case v `M.lookup` m of
-    Just (Just x) -> Defined x
-    Just Nothing -> Declared
-    Nothing -> Missing
+-- An environment consists of all variables that are currently visible.
+-- The local variables are immutable (although the contents of their cells are not), so that
+-- a closure sees exactly those variables that existed when it was defined.
+-- In contrast, the global variables are mutable, since functions may refer to globals that
+-- are only declared later.
+data Env = Env {globals :: IORef Scope, locals :: Scope}
 
 -- Representation of exceptional control flow, i.e. either an error that will abort
 -- the program or a change in control flow due to return, break, or continue.
-data ExcFlow f = Err Error | Return Value f | EBreak f | EContinue f
+data ExcFlow = Err Error | EReturn Span Value | EBreak Span | EContinue Span
+
+-- The monad that the interpreter runs in: a computation that can access the current
+-- environment, be aborted by exceptional control flow, and perform IO.
+type Interp = ReaderT Env (ExceptT ExcFlow IO)
+
+runInterp :: Env -> Interp a -> IO (Either ExcFlow a)
+runInterp env comp = runExceptT $ runReaderT comp env
+
+-- Helper that aborts the current computation with an error
+throwErr :: Error -> Interp a
+throwErr = throwError . Err
+
+-- Creates an environment without any variables
+emptyEnv :: IO Env
+emptyEnv = do
+  globs <- newIORef M.empty
+  return Env {globals = globs, locals = M.empty}
+
+-- Creates a new cell with the given contents (if any)
+newCell :: Maybe Value -> Interp Cell
+newCell = liftIO . newIORef
+
+-- Extends an environment by a local variable referring to the given cell, shadowing any
+-- existing variable with the same name. This is meant to be used together with 'local'.
+bind :: String -> Cell -> Env -> Env
+bind v cell env = env {locals = M.insert v cell (locals env)}
+
+-- Adds a global variable referring to the given cell
+bindGlobal :: String -> Cell -> Interp ()
+bindGlobal v cell = do
+  env <- ask
+  liftIO $ modifyIORef' (globals env) (M.insert v cell)
+
+-- Finds the cell that a variable currently refers to (if it exists)
+findCell :: String -> Interp (Maybe Cell)
+findCell v = do
+  env <- ask
+  globs <- liftIO $ readIORef (globals env)
+  return $ M.lookup v (locals env) <|> M.lookup v globs
+
+readCell :: Cell -> Interp (Maybe Value)
+readCell = liftIO . readIORef
+
+writeCell :: Cell -> Value -> Interp ()
+writeCell cell = liftIO . writeIORef cell . Just

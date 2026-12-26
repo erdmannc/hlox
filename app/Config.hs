@@ -6,6 +6,7 @@ import Text.Megaparsec (Parsec, SourcePos)
 
 data Config = Config
   {nestedComments :: Bool, allowRedeclaration :: Bool}
+  deriving (Show)
 
 -- We use parsers consuming strings, without a custom error component,
 -- that keep both the language configuration as well as the last source position

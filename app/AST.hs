@@ -9,6 +9,7 @@ module AST
     Parser,
     StmtKind(..),
     Stmt,
+    Program,
     Method,
     Argument,
   )
@@ -104,9 +105,14 @@ data StmtKind
   | Return Expr
   | Function String [Argument] Stmt
   | Class String [Method]
+  -- NOTE: this is a temporary statement to print expressions until we have a working stdlib
+  | Print Expr
   deriving (Show)
 
 type Stmt = Spanned StmtKind
+
+-- A program is a list of declarations, which are themselves represented as statements
+type Program = [Stmt]
 
 type Method = ()
 

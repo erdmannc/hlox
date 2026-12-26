@@ -1,6 +1,3 @@
-{-# LANGUAGE RankNTypes #-}
-{-# LANGUAGE TypeOperators #-}
-
 module Interpreter.Expr (eval) where
 
 -- This module contains the part of the interpreter responsible for evaluating expressions
@@ -13,47 +10,45 @@ import AST
     Literal (..),
     UnOpKind (..),
   )
-import Control.Monad.State (StateT, get)
-import Control.Monad.Trans (lift)
 import Error (Error, nameError, typeError)
-import Interpreter.Value (Frame (..), Lookup (..), Value (..), typ)
+import Interpreter.Value (Interp, Value (..), findCell, readCell, throwErr, typ)
 import Parser.Pos (Span, Spanned (..))
-import Prelude hiding (lookup, span)
+import Prelude hiding (span)
 
--- An evaluation, givne a frame, is a stateful computation of either an error or a value.
--- Note that evluating expressions is stateful due to functions with side-effects.
-type Eval f = StateT f (Either Error) Value
+-- Helper that lifts the result of a pure evaluation into the interpreter
+liftEval :: Either Error a -> Interp a
+liftEval = either throwErr return
 
--- Helper that wraps an error into an Eval
-err :: Error -> Eval f
-err = lift . Left
-
-eval :: (Frame f, Variable f ~ String) => Expr -> Eval f
+-- Note that evaluating expressions uses the same monad as executing statements, since
+-- expressions can have side-effects due to function calls.
+eval :: Expr -> Interp Value
 eval expr = eval' (span expr) (val expr)
 
-eval' :: (Frame f, Variable f ~ String) => Span -> ExprKind -> Eval f
-eval' _ (Literal l) = lift $ evalLit l
+eval' :: Span -> ExprKind -> Interp Value
+eval' _ (Literal l) = liftEval $ evalLit l
 eval' spn (Var v) = do
-  state <- get
-  case lookup state v of
-    Defined x -> lift $ Right x
-    Declared ->
-      err $
+  cell <- findCell v
+  case cell of
+    Nothing ->
+      throwErr $ nameError spn $ "attempting to use undeclared variable '" ++ v ++ "'"
+    Just c -> readCell c >>= maybe uninitialized return
+  where
+    uninitialized =
+      throwErr $
         nameError spn $
           "attempting to use declared, but uninitialized variable '" ++ v ++ "'"
-    Missing -> err $ nameError spn $ "attempting to use undeclared variable '" ++ v ++ "'"
 eval' _ (Grouping e) = eval e
-eval' spn (Unary op e) = eval e >>= lift . evalUn spn (val op)
+eval' spn (Unary op e) = eval e >>= liftEval . evalUn spn (val op)
 eval' spn (Binary op l r) = do
   lv <- eval l
   rv <- eval r
-  lift $ evalBin spn (val op) lv rv
+  liftEval $ evalBin spn (val op) lv rv
 eval' _ (Ternary cond l r) = do
   cv <- eval cond
   case cv of
     Bool True -> eval l
     Bool False -> eval r
-    _ -> err $ typeError (span cond) $ "condition must have type bool, but was " ++ show cv
+    _ -> throwErr $ typeError (span cond) $ "condition must have type bool, but was " ++ show cv
 
 -- Helper that applies a unary operator to two values.
 evalUn :: Span -> UnOpKind -> Value -> Either Error Value

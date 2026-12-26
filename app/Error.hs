@@ -3,6 +3,7 @@ module Error
     message,
     typeError,
     nameError,
+    runtimeError,
     ppError,
   )
 where
@@ -11,8 +12,8 @@ where
 -- as well as convenience functions to create and inspect errors.
 -- Note that since errors are meant to be displayed, all indices are 1-based.
 
-import Parser.Pos (WithSpan(..), Span, spanStart, spanEnd, unPos, sourceLine, sourceColumn)
 import Data.List (intercalate)
+import Parser.Pos (Span, WithSpan (..), sourceColumn, sourceLine, spanEnd, spanStart, unPos)
 import Text.Printf (printf)
 import Prelude hiding (span)
 
@@ -29,11 +30,11 @@ instance WithSpan Error where
 errType :: String -> Span -> String -> Error
 errType t span msg = Error span (t ++ ": " ++ msg)
 
-
 -- Wrappers that quickly produce an error of a certain type
-typeError, nameError :: Span -> String -> Error
+typeError, nameError, runtimeError :: Span -> String -> Error
 typeError = errType "TypeError"
 nameError = errType "NameError"
+runtimeError = errType "RuntimeError"
 
 ppError :: Error -> String -> String
 ppError e@(Error _ msg) code = header ++ "\n" ++ excerpts ++ "\n" ++ msg

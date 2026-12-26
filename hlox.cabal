@@ -63,12 +63,15 @@ executable hlox
         Config,
         AST,
         Error,
+        Parser,
         Parser.Pos,
         Parser.Lexer,
         Parser.Expr,
+        Parser.Decl,
         Parser.Stmt,
         Interpreter.Value,
         Interpreter.Expr,
+        Interpreter.Stmt,
 
     -- LANGUAGE extensions used by modules in this package.
     -- other-extensions:
